@@ -1,0 +1,5 @@
+node_modules/
+dist/
+zaz-spb/
+*.log
+.DS_Store
