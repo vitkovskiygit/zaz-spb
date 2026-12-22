@@ -31,6 +31,8 @@ README.md в корне обновляется **при каждом комми�
 
 | Дата | Хеш | Что |
 |------|-----|-----|
+| 2026-12-22 | `f1fce0d` | Добавлен .gitignore: node_modules/, dist/, zaz-spb/, *.log, .DS_Store |
+| 2026-12-22 | `ae32976` | Обновлён README: история коммитов (0f78cdd, ad2caf1, 9b05c25) |
 | 2026-12-22 | `0f78cdd` | React+Vite: анимированная посадочная страница (framer-motion, react-router-dom), 3 страницы (model/trips/forum), CSS-переменные, логотип ZAZ-flag |
 | 2026-12-22 | `ad2caf1` | core.hooksPath=scripts/git-hooks + prepare-commit-msg hook (Что/Зачем/Почему так) |
 | 2026-12-22 | `9b05c25` | Обновлён README: правила коммитов, история, структура проекта |
