@@ -52,7 +52,7 @@ export default function App() {
           </nav>
         </header>
 
-        <main className="landing max-w-[960px] mx-auto my-8 px-4 flex flex-col gap-8">
+        <main className="landing max-w-[960px] mx-auto my-8 px-4 flex flex-col gap-[4rem]">
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/model" element={<ModelPage />} />
@@ -79,7 +79,7 @@ function HomePage() {
       transition={{ duration: 0.6 }}
       className="flex flex-col gap-8"
     >
-      <section className="block block-club bg-[#000000] rounded-xl p-6 border border-[rgba(233,69,96,0.15)] flex items-center justify-end overflow-hidden">
+      <section className="block block-club bg-[#000000] rounded-xl p-6 border border-[rgba(233,69,96,0.15)] flex flex-col items-end overflow-hidden">
         <div className="anim-stage" id="animStage">
           <div className="anim-bg" role="img" aria-label="Плакат: зубчатая вспышка, буквы ZAZ и BAND, дуговая надпись САНКТ-ПЕТЕРБУРГ"></div>
           <div className="anim-car-pos" id="carPos">
@@ -91,12 +91,11 @@ function HomePage() {
               <div className="anim-smoke" aria-hidden="true">
                 <span className="anim-puff"></span>
                 <span className="anim-puff"></span>
-                <span class="anim-puff"></span>
-                <span class="anim-puff"></span>
+                <span className="anim-puff"></span>
+                <span className="anim-puff"></span>
               </div>
             </div>
           </div>
-          <button className="anim-replay" id="replay" type="button">↻ Приехать снова</button>
         </div>
         <div className="club-text-wrapper">
           <h2 className="text-[#e94560] text-xl mb-3">Кто мы</h2>

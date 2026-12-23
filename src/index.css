@@ -22,13 +22,26 @@ body {
   padding: 1rem 2rem;
   background: var(--card);
   border-bottom: 2px solid var(--accent);
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  transform: translateY(-100%);
+  transition: transform 0.4s cubic-bezier(.24, 1.05, .36, 1);
+  will-change: transform;
 }
 
-.logo { display: flex; align-items: center; gap: 0.75rem; }
+body:hover .site-header,
+body:not(.scrolled) .site-header {
+  transform: translateY(0);
+}
+
+.logo { display: flex; align-items: center; gap: 2rem; }
 .logo img { border-radius: 6px; }
 .logo h1 { font-size: 1.5rem; letter-spacing: 0.05em; }
 
-.main-nav ul { display: flex; gap: 1.25rem; list-style: none; }
+.main-nav ul { display: flex; gap: 1.25rem; list-style: none; margin-left: 2rem; }
 .main-nav a { color: var(--text); text-decoration: none; }
 .main-nav a:hover { color: var(--accent); }
 
@@ -52,9 +65,29 @@ body {
   background: #000000;
   position: relative;
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
   overflow: hidden;
+  min-height: 480px;
+}
+
+.anim-stage {
+  position: relative;
+  width: 100%;
+  height: 480px;
+  background: #000;
+  overflow: hidden;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.club-text-wrapper {
+  width: 100%;
+  padding-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
 }
 
 .club-bg-wrapper {
