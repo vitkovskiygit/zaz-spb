@@ -1,0 +1,171 @@
+.anim-stage {
+  position: relative;
+  width: 100%;
+  height: 480px;
+  background: #000;
+  overflow: hidden;
+  border-radius: 10px;
+}
+
+.anim-bg {
+  position: absolute;
+  inset: 0;
+  background-image: url('/anim/zaz-bg.jpg');
+  background-repeat: no-repeat;
+  background-position: center center;
+  background-size: contain;
+}
+
+.anim-car-pos {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: min(52vw, 64vh);
+  aspect-ratio: 1 / 1;
+  margin-left: calc(min(52vw, 64vh) / -2);
+  margin-top: calc(min(52vw, 64vh) / -2);
+  z-index: 2;
+}
+
+.anim-car-fly {
+  position: relative;
+  width: 100%;
+  opacity: 0;
+  transform: translate(46vw, -44vh) scale(.035) rotate(12deg);
+  animation: anim-arrive 2.2s cubic-bezier(.24, 1.05, .36, 1) .28s both;
+}
+
+.anim-car-fly.idle {
+  animation: anim-idle 1.35s ease-in-out infinite;
+  opacity: 1;
+}
+
+.anim-car {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.anim-hood {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(
+    10% 10%, 18% 35%, 38% 32%, 53% 36%, 56% 46%,
+    54% 55%, 44% 57%, 20% 57%, 11% 52%, 142% 18%
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+
+.anim-hood img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+  transform-origin: 52% 42%;
+  animation: anim-hoodJolt 4.6s ease-in-out 3.1s both;
+}
+
+.anim-smoke {
+  position: absolute;
+  left: 84%;
+  top: 60%;
+  width: 2px;
+  height: 2px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.anim-puff {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: clamp(24px, 5.2vw, 52px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 45% 40%, rgba(238, 236, 229, .95) 0%, rgba(206, 203, 196, .55) 42%, rgba(189, 187, 179, .16) 62%, rgba(180, 180, 175, 0) 78%);
+  filter: blur(3px);
+  opacity: 0;
+  animation: anim-puff 1.85s ease-out 3.0s infinite;
+  will-change: transform, opacity;
+}
+
+.anim-puff:nth-child(2) { animation-delay: 3.36s; }
+.anim-puff:nth-child(3) { animation-delay: 3.8s; }
+.anim-puff:nth-child(4) { animation-delay: 4.26s; }
+
+@keyframes anim-arrive {
+  0%   { transform: translate(46vw, -44vh) scale(.035) rotate(12deg); opacity: 0; }
+  55%  { transform: translate(12vw, -11vh) scale(.36) rotate(3.5deg); opacity: .95; }
+  82%  { transform: translate(1.6vw, -1.6vh) scale(.86) rotate(-1deg); opacity: 1; }
+  100% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes anim-idle {
+  0%   { transform: translate(0, 0) rotate(0deg); }
+  13%  { transform: translate(-.5%, 1.1%) rotate(-.5deg); }
+  28%  { transform: translate(.7%, .4%) rotate(.4deg); }
+  44%  { transform: translate(-.6%, -.8%) rotate(-.35deg); }
+  61%  { transform: translate(.8%, .8%) rotate(.5deg); }
+  78%  { transform: translate(-.5%, .5%) rotate(-.3deg); }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+@keyframes anim-hoodJolt {
+  0%, 84%, 100% { transform: translateY(0) rotate(0deg); }
+  87%  { transform: translateY(-2.4%) rotate(-2.8deg); }
+  91%  { transform: translateY(1.2%) rotate(1deg); }
+  95%  { transform: translateY(-.9%) rotate(-1.4deg); }
+}
+
+@keyframes anim-puff {
+  0%   { transform: translate(-4px, 2px) scale(.3); opacity: 0; }
+  16%  { opacity: .85; }
+  62%  { opacity: .38; }
+  100% { transform: translate(14vw, -10vh) scale(2.1); opacity: 0; }
+}
+
+/* Кнопка повторного приезда */
+.anim-replay {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 10;
+  background: rgba(10, 10, 10, .72);
+  color: #f4d35e;
+  border: 1px solid rgba(244, 211, 94, .45);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font: 600 13px/1 Georgia, serif;
+  letter-spacing: .04em;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition: background .2s, border-color .2s, transform .2s;
+}
+
+.anim-replay:hover {
+  background: rgba(30, 24, 8, .85);
+  border-color: #f4d35e;
+  transform: scale(1.04);
+}
+
+.anim-replay:focus-visible { outline: 2px solid #f4d35e; outline-offset: 2px; }
+
+.re-arriving .anim-hood img,
+.re-arriving .anim-puff {
+  animation: none !important;
+  opacity: 0 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-car-fly,
+  .anim-hood img,
+  .anim-puff { animation: none !important; }
+  .anim-car-fly { opacity: 1 !important; transform: none !important; }
+  .re-arriving .anim-hood img,
+  .re-arriving .anim-puff { opacity: 1 !important; }
+}
