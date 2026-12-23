@@ -48,6 +48,42 @@ body {
   border: 1px solid rgba(233, 69, 96, 0.15);
 }
 
+.block-club {
+  background: #000000;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+
+.club-bg-wrapper {
+  width: 480px;
+  height: 480px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.club-bg-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.club-text-wrapper {
+  flex: 1;
+  min-width: 0;
+  padding-left: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-end;
+  text-align: right;
+}
+
 .block h2 {
   font-size: 1.25rem;
   margin-bottom: 0.75rem;

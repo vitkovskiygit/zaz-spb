@@ -78,15 +78,25 @@ function HomePage() {
       transition={{ duration: 0.6 }}
       className="flex flex-col gap-8"
     >
-      <section className="block block-club bg-[#16213e] rounded-xl p-6 border border-[rgba(233,69,96,0.15)] bg-cover bg-center" style={{ backgroundImage: "url('/ZAZ-flag.jpg')" }}>
-        <h2 className="text-[#e94560] text-xl mb-3">Кто мы</h2>
-        <p className="text-[#a0a0b8] mb-4">
-          Клуб «ЗАЗ-СПБ» — объединение владельцев и ценителей автомобилей ЗАЗ в
-          Санкт-Петербурге. Мы из гаражей, с трасс, с выставок и с берегов Ладоги.
-          Откуда — из дворов Купчино, с Гражданки, с Петроградки. Зачем — чтобы
-          машина, которую принято списывать, ехала, выглядела и собирала вокруг
-          себя людей.
-        </p>
+      <section className="block block-club bg-[#000000] rounded-xl p-6 border border-[rgba(233,69,96,0.15)] flex items-center justify-end overflow-hidden">
+        <div className="club-bg-wrapper flex-shrink-0">
+          <img
+            src="/hero-zaz.jpg"
+            alt="Горбатый ЗАЗ-965"
+            className="club-bg-img"
+            loading="eager"
+          />
+        </div>
+        <div className="club-text-wrapper">
+          <h2 className="text-[#e94560] text-xl mb-3">Кто мы</h2>
+          <p className="text-[#a0a0b8] mb-4">
+            Клуб «ЗАЗ-СПБ» — объединение владельцев и ценителей автомобилей ЗАЗ в
+            Санкт-Петербурге. Мы из гаражей, с трасс, с выставок и с берегов Ладоги.
+            Откуда — из дворов Купчино, с Гражданки, с Петроградки. Зачем — чтобы
+            машина, которую принято списывать, ехала, выглядела и собирала вокруг
+            себя людей.
+          </p>
+        </div>
       </section>
 
       <section className="block bg-[#16213e] rounded-xl p-6 border border-[rgba(233,69,96,0.15)]">
