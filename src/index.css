@@ -22,19 +22,16 @@ body {
   padding: 1rem 2rem;
   background: var(--card);
   border-bottom: 2px solid var(--accent);
-  position: fixed;
+  position: sticky;
   top: 0;
-  left: 0;
-  right: 0;
   z-index: 100;
-  transform: translateY(-100%);
+  transform: translateY(0);
   transition: transform 0.4s cubic-bezier(.24, 1.05, .36, 1);
   will-change: transform;
 }
 
-body:hover .site-header,
-body:not(.scrolled) .site-header {
-  transform: translateY(0);
+.site-header.hidden {
+  transform: translateY(-100%);
 }
 
 .logo { display: flex; align-items: center; gap: 2rem; }

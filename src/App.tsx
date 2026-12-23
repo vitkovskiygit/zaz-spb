@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import './index.css'
@@ -11,10 +12,23 @@ const navItems = [
 ]
 
 export default function App() {
+  const [headerHidden, setHeaderHidden] = useState(false)
+  const lastScrollY = useRef(0)
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY
+      setHeaderHidden(y > 60 && y > lastScrollY.current)
+      lastScrollY.current = y
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
   return (
     <BrowserRouter>
       <div className="min-h-screen bg-[#1a1a2e] text-[#e0e0e0]">
-        <header className="site-header flex items-center justify-between px-6 py-4 border-b-2 border-[#e94560] bg-[#16213e]">
+        <header className={`site-header ${headerHidden ? 'hidden' : ''}`}>
           <div className="logo flex items-center gap-3">
             <motion.img
               src="/ZAZ-flag.jpg"
