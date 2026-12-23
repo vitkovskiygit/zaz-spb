@@ -81,7 +81,7 @@ function HomePage() {
       <section className="block block-club bg-[#000000] rounded-xl p-6 border border-[rgba(233,69,96,0.15)] flex items-center justify-end overflow-hidden">
         <div className="club-bg-wrapper flex-shrink-0">
           <img
-            src="/hero-zaz-band.jpg"
+            src="/hero-zaz-red.jpg"
             alt="Горбатый ЗАЗ-965"
             className="club-bg-img"
             loading="eager"
