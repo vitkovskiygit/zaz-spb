@@ -153,6 +153,19 @@ body {
   cursor: pointer;
   align-self: flex-start;
 }
+.contact-form button:disabled { opacity: 0.6; cursor: wait; }
+.contact-form__hp {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.contact-form__status { font-size: 0.9rem; margin: 0; }
+.contact-form__status--success { color: #7ee787; }
+.contact-form__status--error { color: #ff8a9a; }
 
 .trips-grid {
   display: grid;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import './index.css'
@@ -89,6 +89,57 @@ export default function App() {
 }
 
 function HomePage() {
+  const feedbackFormRef = useRef<HTMLFormElement>(null)
+  const submittingRef = useRef(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [feedbackStatus, setFeedbackStatus] = useState<{ type: '' | 'success' | 'error'; message: string }>({
+    type: '',
+    message: '',
+  })
+
+  async function handleFeedbackSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (submittingRef.current) return
+    submittingRef.current = true
+    setSubmitting(true)
+    setFeedbackStatus({ type: '', message: '' })
+    try {
+      const formData = new FormData(event.currentTarget)
+      const payload = {
+        name: String(formData.get('name') || '').trim(),
+        email: String(formData.get('email') || '').trim(),
+        message: String(formData.get('message') || '').trim(),
+        website: String(formData.get('website') || '').trim(),
+      }
+      const response = await fetch('api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      const result = await response.json().catch(() => null)
+      if (!response.ok || !result?.ok) {
+        setFeedbackStatus({
+          type: 'error',
+          message: result?.error || 'Не удалось отправить сообщение. Попробуйте позже.',
+        })
+        return
+      }
+      feedbackFormRef.current?.reset()
+      setFeedbackStatus({
+        type: 'success',
+        message: result.message || 'Спасибо! Сообщение отправлено.',
+      })
+    } catch {
+      setFeedbackStatus({
+        type: 'error',
+        message: 'Не удалось отправить сообщение. Проверьте соединение и попробуйте ещё раз.',
+      })
+    } finally {
+      submittingRef.current = false
+      setSubmitting(false)
+    }
+  }
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -139,9 +190,11 @@ function HomePage() {
       <section className="block bg-[#16213e] rounded-xl p-6 border border-[rgba(233,69,96,0.15)]">
         <h2 className="text-[#e94560] text-xl mb-3">Связаться с клубом</h2>
         <form
+          ref={feedbackFormRef}
           className="contact-form flex flex-col gap-3"
-          action="https://formspree.io/f/xqaqwlee"
           method="POST"
+          onSubmit={handleFeedbackSubmit}
+          aria-busy={submitting}
         >
           <label className="flex flex-col gap-1 text-[#a0a0b8] text-sm">
             <span>Имя</span>
@@ -149,6 +202,8 @@ function HomePage() {
               type="text"
               name="name"
               required
+              maxLength={100}
+              autoComplete="name"
               placeholder="Как к вам обращаться"
               className="bg-[#1a1a2e] border border-[rgba(233,69,96,0.25)] text-[#e0e0e0] px-3 py-2 rounded-md text-base"
             />
@@ -159,6 +214,8 @@ function HomePage() {
               type="email"
               name="email"
               required
+              maxLength={254}
+              autoComplete="email"
               placeholder="you@example.com"
               className="bg-[#1a1a2e] border border-[rgba(233,69,96,0.25)] text-[#e0e0e0] px-3 py-2 rounded-md text-base"
             />
@@ -169,16 +226,39 @@ function HomePage() {
               name="message"
               rows="4"
               required
+              maxLength={5000}
               placeholder="Что хотите сказать — вопрос, предложение, поездка"
               className="bg-[#1a1a2e] border border-[rgba(233,69,96,0.25)] text-[#e0e0e0] px-3 py-2 rounded-md text-base"
             />
           </label>
+          <div className="contact-form__hp" aria-hidden="true">
+            <label>
+              <span>Не заполняйте это поле</span>
+              <input
+                type="text"
+                name="website"
+                tabIndex={-1}
+                autoComplete="off"
+                defaultValue=""
+              />
+            </label>
+          </div>
           <button
             type="submit"
+            disabled={submitting}
             className="bg-[#e94560] text-white px-4 py-2 rounded-md font-semibold cursor-pointer self-start hover:opacity-90 transition-opacity"
           >
-            Отправить
+            {submitting ? 'Отправляем…' : 'Отправить'}
           </button>
+          {feedbackStatus.message && (
+            <p
+              className={`contact-form__status contact-form__status--${feedbackStatus.type}`}
+              role={feedbackStatus.type === 'error' ? 'alert' : 'status'}
+              aria-live="polite"
+            >
+              {feedbackStatus.message}
+            </p>
+          )}
         </form>
       </section>
 

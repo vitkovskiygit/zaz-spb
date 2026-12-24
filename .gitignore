@@ -4,5 +4,6 @@ zaz-spb/
 *.log
 .DS_Store
 data/
-.env.trips-password
+.env
+.env.*
 public/uploads/

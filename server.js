@@ -9,13 +9,28 @@ const http = require('http')
 const fs = require('fs')
 const path = require('path')
 const crypto = require('crypto')
+const net = require('net')
+const tls = require('tls')
+const os = require('os')
+const readline = require('readline')
+const { once } = require('events')
 const Database = require('better-sqlite3')
 
-const PORT = 3001
+const PORT = Number(process.env.PORT) || 3001
 const VITE_PORT = 4173
 const DB_FILE = path.join(__dirname, 'data', 'zazspb.db')
 const UPLOADS_DIR = path.join(__dirname, 'public', 'uploads')
 const LOGO_PREVIEW = '/ZAZ-flag.jpg'
+
+// ---------- Форма обратной связи ----------
+// TODO: заменить заглушки на реальные адрес получателя и ID Telegram-канала.
+// Значения ниже — константы в коде; секреты (SMTP/Telegram) берутся только из env.
+const FEEDBACK_EMAIL_TO = 'CHANGE_ME_FEEDBACK_EMAIL@example.invalid'
+const TELEGRAM_CHANNEL_ID = 'CHANGE_ME_TELEGRAM_CHANNEL_ID'
+const FEEDBACK_RATE_LIMIT_MS = 5 * 60 * 1000
+const FEEDBACK_MAX_BODY = 16 * 1024
+const FEEDBACK_LIMITS = { name: 100, email: 254, message: 5000 }
+const feedbackRateLimit = new Map() // IP -> timestamp последней принятой заявки
 
 // .env.trips-password — формат KEY=VALUE (строки), в .gitignore. Секреты не в коде.
 function loadEnv(file) {
@@ -34,6 +49,20 @@ if (!JWT_SECRET) {
   process.exit(1)
 }
 const TOKEN_TTL = '7d'
+
+// SMTP_*, TELEGRAM_BOT_TOKEN, TELEGRAM_API_BASE, FEEDBACK_TRUST_PROXY — из process.env или .env.trips-password
+const envValue = key => process.env[key] || env[key] || ''
+const SMTP_HOST = envValue('SMTP_HOST').trim()
+const SMTP_USER = envValue('SMTP_USER').trim()
+const SMTP_PASS = envValue('SMTP_PASS')
+const SMTP_FROM = envValue('SMTP_FROM').trim()
+const SMTP_SECURE = /^(1|true|yes)$/i.test(envValue('SMTP_SECURE').trim())
+const SMTP_PORT = Number(envValue('SMTP_PORT')) || (SMTP_SECURE ? 465 : 587)
+const SMTP_STARTTLS = !/^(0|false|no)$/i.test(envValue('SMTP_STARTTLS').trim() || 'true')
+const SMTP_TLS_REJECT_UNAUTHORIZED = !/^(0|false|no)$/i.test(envValue('SMTP_TLS_REJECT_UNAUTHORIZED').trim() || 'true')
+const TELEGRAM_BOT_TOKEN = envValue('TELEGRAM_BOT_TOKEN').trim()
+const TELEGRAM_API_BASE = (envValue('TELEGRAM_API_BASE').trim() || 'https://api.telegram.org').replace(/\/+$/, '')
+const FEEDBACK_TRUST_PROXY = /^(1|true|yes)$/i.test(envValue('FEEDBACK_TRUST_PROXY').trim())
 
 const db = new Database(DB_FILE)
 db.pragma('journal_mode = WAL')
@@ -122,6 +151,339 @@ function tripRowToJson(row) {
   }
 }
 
+// ---------- форма обратной связи: валидация и доставка ----------
+function sendJson(res, status, payload, headers) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', ...(headers || {}) })
+  res.end(JSON.stringify(payload))
+}
+
+function isValidEmail(value) {
+  if (typeof value !== 'string' || value.length > FEEDBACK_LIMITS.email) return false
+  if (!/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/.test(value)) return false
+  return value.split('@')[0].length <= 64
+}
+
+function redactFeedbackSecrets(text) {
+  let out = String(text || '')
+  for (const secret of [SMTP_PASS, TELEGRAM_BOT_TOKEN]) {
+    if (secret) out = out.split(secret).join('***')
+  }
+  return out
+}
+
+function sanitizeSingleLine(value) {
+  return String(value || '').replace(/[\r\n\u0000-\u001f\u007f]+/g, ' ').trim()
+}
+
+function getFeedbackClientIp(req) {
+  if (FEEDBACK_TRUST_PROXY) {
+    const xff = req.headers['x-forwarded-for']
+    if (typeof xff === 'string' && xff.trim()) return xff.split(',')[0].trim()
+  }
+  return (req.socket && req.socket.remoteAddress) || 'unknown'
+}
+
+function withTimeout(promise, ms, message) {
+  let timer
+  const timeout = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms) })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
+function encodeMimeHeader(value) {
+  return '=?UTF-8?B?' + Buffer.from(String(value), 'utf8').toString('base64') + '?='
+}
+
+function buildFeedbackEmail(fields) {
+  const fromHeader = sanitizeSingleLine(SMTP_FROM || SMTP_USER)
+  const replyName = sanitizeSingleLine(fields.name).replace(/[<>"]/g, '')
+  const subject = encodeMimeHeader('Новое сообщение с сайта ЗАЗ-СПБ')
+  const body = [
+    'Новое сообщение с формы обратной связи сайта ЗАЗ-СПБ.',
+    '',
+    'Имя: ' + fields.name,
+    'Email: ' + fields.email,
+    '',
+    'Сообщение:',
+    fields.message,
+    '',
+  ].join('\r\n')
+  const encodedBody = Buffer.from(body, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n')
+  return [
+    'From: ' + fromHeader,
+    'To: <' + FEEDBACK_EMAIL_TO + '>',
+    'Reply-To: ' + encodeMimeHeader(replyName) + ' <' + fields.email + '>',
+    'Subject: ' + subject,
+    'Date: ' + new Date().toUTCString(),
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    encodedBody,
+  ].join('\r\n')
+}
+
+function smtpReadResponse(iterator, timeoutMs) {
+  return withTimeout((async () => {
+    const lines = []
+    while (true) {
+      const { value, done } = await iterator.next()
+      if (done) throw new Error('SMTP: соединение закрыто')
+      const line = String(value)
+      const m = /^(\d{3})([ -]|$)/.exec(line)
+      if (!m) throw new Error('SMTP: некорректный ответ сервера')
+      lines.push(line)
+      if (m[2] !== '-') return { code: Number(m[1]), lines }
+    }
+  })(), timeoutMs, 'SMTP: таймаут ответа сервера')
+}
+
+// Минимальный SMTP-клиент без внешних зависимостей: EHLO, STARTTLS, AUTH PLAIN/LOGIN, DATA.
+async function sendFeedbackEmail(fields) {
+  const from = SMTP_FROM || SMTP_USER
+  if (!SMTP_HOST || !from) throw new Error('SMTP не настроен (нужны SMTP_HOST и SMTP_FROM/SMTP_USER)')
+  const fromMatch = from.match(/<([^>\s]+)>/)
+  const envelopeFrom = (fromMatch ? fromMatch[1] : from).trim()
+  if (!isValidEmail(envelopeFrom)) throw new Error('SMTP_FROM содержит некорректный email')
+
+  const timeoutMs = 10000
+  let socket
+  let rl
+  let iterator
+  const attach = s => {
+    socket = s
+    rl = readline.createInterface({ input: s, crlfDelay: Infinity })
+    iterator = rl[Symbol.asyncIterator]()
+  }
+  const read = () => smtpReadResponse(iterator, timeoutMs)
+  const command = async (line, expectedCodes) => {
+    socket.write(line + '\r\n')
+    const response = await read()
+    if (!expectedCodes.includes(response.code)) throw new Error('SMTP: неожиданный код ответа ' + response.code)
+    return response
+  }
+
+  try {
+    socket = SMTP_SECURE
+      ? tls.connect({ host: SMTP_HOST, port: SMTP_PORT, servername: SMTP_HOST, rejectUnauthorized: SMTP_TLS_REJECT_UNAUTHORIZED })
+      : net.connect({ host: SMTP_HOST, port: SMTP_PORT })
+    socket.setTimeout(timeoutMs, () => socket.destroy(new Error('SMTP: таймаут соединения')))
+    await withTimeout(once(socket, SMTP_SECURE ? 'secureConnect' : 'connect'), timeoutMs, 'SMTP: таймаут соединения')
+    attach(socket)
+    const greeting = await read()
+    if (greeting.code !== 220) throw new Error('SMTP: неожиданное приветствие ' + greeting.code)
+
+    const hostname = os.hostname().replace(/[^a-zA-Z0-9.-]/g, '') || 'localhost'
+    let ehlo = await command('EHLO ' + hostname, [250])
+    let caps = ehlo.lines.join('\n').toUpperCase()
+
+    if (!SMTP_SECURE && SMTP_STARTTLS && caps.includes('STARTTLS')) {
+      await command('STARTTLS', [220])
+      rl.close()
+      const secureSocket = tls.connect({ socket, servername: SMTP_HOST, rejectUnauthorized: SMTP_TLS_REJECT_UNAUTHORIZED })
+      secureSocket.setTimeout(timeoutMs, () => secureSocket.destroy(new Error('SMTP: таймаут соединения')))
+      await withTimeout(once(secureSocket, 'secureConnect'), timeoutMs, 'SMTP: таймаут TLS')
+      attach(secureSocket)
+      ehlo = await command('EHLO ' + hostname, [250])
+      caps = ehlo.lines.join('\n').toUpperCase()
+    }
+
+    if (SMTP_USER || SMTP_PASS) {
+      const authLine = ehlo.lines.map(l => l.toUpperCase()).find(l => l.includes('AUTH')) || caps
+      if (authLine.includes('PLAIN') || !authLine.includes('LOGIN')) {
+        const token = Buffer.from('\0' + SMTP_USER + '\0' + SMTP_PASS, 'utf8').toString('base64')
+        await command('AUTH PLAIN ' + token, [235])
+      } else {
+        await command('AUTH LOGIN', [334])
+        await command(Buffer.from(SMTP_USER, 'utf8').toString('base64'), [334])
+        await command(Buffer.from(SMTP_PASS, 'utf8').toString('base64'), [235])
+      }
+    }
+
+    await command('MAIL FROM:<' + envelopeFrom + '>', [250])
+    await command('RCPT TO:<' + FEEDBACK_EMAIL_TO + '>', [250, 251])
+    await command('DATA', [354])
+    const message = buildFeedbackEmail(fields)
+      .replace(/\r?\n/g, '\r\n')
+      .replace(/^\./gm, '..')
+    socket.write(message + '\r\n.\r\n')
+    const dataResponse = await read()
+    if (dataResponse.code !== 250) throw new Error('SMTP: сообщение не принято (код ' + dataResponse.code + ')')
+    try { await command('QUIT', [221]) } catch (_) { /* письмо уже принято */ }
+  } finally {
+    try { if (rl) rl.close() } catch (_) {}
+    try { if (socket) socket.destroy() } catch (_) {}
+  }
+}
+
+async function sendFeedbackTelegram(fields) {
+  if (!TELEGRAM_BOT_TOKEN) throw new Error('TELEGRAM_BOT_TOKEN не настроен')
+  if (!TELEGRAM_CHANNEL_ID) throw new Error('TELEGRAM_CHANNEL_ID не настроен')
+  const fullText = [
+    'Новое сообщение с сайта ЗАЗ-СПБ',
+    '',
+    'Имя: ' + fields.name,
+    'Email: ' + fields.email,
+    '',
+    'Сообщение:',
+    fields.message,
+  ].join('\n')
+  const text = fullText.length > 4096 ? fullText.slice(0, 4070) + '\n… [сообщение обрезано]' : fullText
+  let response
+  try {
+    response = await fetch(`${TELEGRAM_API_BASE}/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: TELEGRAM_CHANNEL_ID, text, disable_web_page_preview: true }),
+      signal: AbortSignal.timeout(10000),
+    })
+  } catch (e) {
+    throw new Error('Telegram API недоступен')
+  }
+  let data = null
+  try { data = await response.json() } catch (_) {}
+  if (!response.ok || !data || data.ok !== true) {
+    const description = data && typeof data.description === 'string'
+      ? sanitizeSingleLine(data.description).slice(0, 200)
+      : ''
+    throw new Error('Telegram API: ошибка ' + response.status + (description ? ' (' + description + ')' : ''))
+  }
+}
+
+function settledDelivery(result) {
+  if (result.status === 'fulfilled') return { ok: true }
+  const message = result.reason && result.reason.message ? result.reason.message : 'ошибка отправки'
+  return { ok: false, error: redactFeedbackSecrets(message) }
+}
+
+async function handleFeedback(req, res) {
+  const contentType = (req.headers['content-type'] || '').toLowerCase()
+  if (!contentType.includes('application/json')) {
+    sendJson(res, 415, { ok: false, code: 'UNSUPPORTED_MEDIA_TYPE', error: 'Ожидается JSON' })
+    return
+  }
+
+  let raw
+  try {
+    raw = await parseBody(req, FEEDBACK_MAX_BODY)
+  } catch (e) {
+    if (e && e.message === 'too large') {
+      sendJson(res, 413, { ok: false, code: 'PAYLOAD_TOO_LARGE', error: 'Слишком большой запрос' })
+      return
+    }
+    throw e
+  }
+
+  let body
+  try { body = JSON.parse(raw) } catch (_) {
+    sendJson(res, 400, { ok: false, code: 'INVALID_JSON', error: 'Некорректный запрос' })
+    return
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    sendJson(res, 400, { ok: false, code: 'INVALID_JSON', error: 'Некорректный запрос' })
+    return
+  }
+
+  const allowedFields = new Set(['name', 'email', 'message', 'website'])
+  if (Object.keys(body).some(key => !allowedFields.has(key))) {
+    sendJson(res, 400, { ok: false, code: 'UNKNOWN_FIELDS', error: 'Запрос содержит недопустимые поля' })
+    return
+  }
+
+  // Honeypot: скрытое поле website должно оставаться пустым. Ничего не отправляем.
+  const honeypot = body.website == null ? '' : String(body.website).trim()
+  if (honeypot) {
+    console.warn('[feedback] honeypot triggered, ip=' + getFeedbackClientIp(req))
+    sendJson(res, 400, { ok: false, code: 'SPAM_DETECTED', error: 'Запрос отклонён' })
+    return
+  }
+
+  const fields = { name: '', email: '', message: '' }
+  for (const key of Object.keys(fields)) {
+    fields[key] = typeof body[key] === 'string' ? body[key].trim() : ''
+  }
+  if (!fields.name) {
+    sendJson(res, 400, { ok: false, code: 'VALIDATION_ERROR', field: 'name', error: 'Укажите имя' })
+    return
+  }
+  if (fields.name.length > FEEDBACK_LIMITS.name) {
+    sendJson(res, 400, { ok: false, code: 'VALIDATION_ERROR', field: 'name', error: 'Имя слишком длинное (максимум ' + FEEDBACK_LIMITS.name + ' символов)' })
+    return
+  }
+  if (/[\u0000-\u001f\u007f]/.test(fields.name)) {
+    sendJson(res, 400, { ok: false, code: 'VALIDATION_ERROR', field: 'name', error: 'Имя содержит недопустимые символы' })
+    return
+  }
+  if (!fields.email) {
+    sendJson(res, 400, { ok: false, code: 'VALIDATION_ERROR', field: 'email', error: 'Укажите email' })
+    return
+  }
+  if (!isValidEmail(fields.email)) {
+    sendJson(res, 400, { ok: false, code: 'VALIDATION_ERROR', field: 'email', error: 'Укажите корректный email' })
+    return
+  }
+  if (!fields.message) {
+    sendJson(res, 400, { ok: false, code: 'VALIDATION_ERROR', field: 'message', error: 'Напишите сообщение' })
+    return
+  }
+  if (fields.message.length > FEEDBACK_LIMITS.message) {
+    sendJson(res, 400, { ok: false, code: 'VALIDATION_ERROR', field: 'message', error: 'Сообщение слишком длинное (максимум ' + FEEDBACK_LIMITS.message + ' символов)' })
+    return
+  }
+  if (fields.message.includes('\u0000')) {
+    sendJson(res, 400, { ok: false, code: 'VALIDATION_ERROR', field: 'message', error: 'Сообщение содержит недопустимые символы' })
+    return
+  }
+
+  const ip = getFeedbackClientIp(req)
+  const now = Date.now()
+  const lastSubmit = feedbackRateLimit.get(ip)
+  if (lastSubmit && now - lastSubmit < FEEDBACK_RATE_LIMIT_MS) {
+    const retryAfter = Math.ceil((FEEDBACK_RATE_LIMIT_MS - (now - lastSubmit)) / 1000)
+    sendJson(res, 429, {
+      ok: false,
+      code: 'RATE_LIMITED',
+      error: 'Слишком часто. Повторите попытку через ' + Math.ceil(retryAfter / 60) + ' мин.',
+    }, { 'Retry-After': String(retryAfter) })
+    return
+  }
+  if (feedbackRateLimit.size > 5000) {
+    for (const [key, timestamp] of feedbackRateLimit) {
+      if (now - timestamp >= FEEDBACK_RATE_LIMIT_MS) feedbackRateLimit.delete(key)
+    }
+  }
+  feedbackRateLimit.set(ip, now)
+
+  // Отправляем оба уведомления независимо, чтобы ошибка одного канала не скрывала статус другого.
+  const [emailResult, telegramResult] = await Promise.allSettled([
+    sendFeedbackEmail(fields),
+    sendFeedbackTelegram(fields),
+  ])
+  const delivery = {
+    email: settledDelivery(emailResult),
+    telegram: settledDelivery(telegramResult),
+  }
+  if (!delivery.email.ok || !delivery.telegram.ok) {
+    // Не блокируем пользователя на 5 минут из-за сбоя доставки — даём повторить попытку.
+    if (feedbackRateLimit.get(ip) === now) feedbackRateLimit.delete(ip)
+    console.error('[feedback] delivery failed:', JSON.stringify({
+      emailOk: delivery.email.ok,
+      emailError: delivery.email.error || null,
+      telegramOk: delivery.telegram.ok,
+      telegramError: delivery.telegram.error || null,
+    }))
+    sendJson(res, 502, {
+      ok: false,
+      code: 'DELIVERY_FAILED',
+      error: 'Не удалось отправить сообщение. Попробуйте позже.',
+      delivery,
+    })
+    return
+  }
+
+  console.log('[feedback] delivered, ip=' + ip)
+  sendJson(res, 200, { ok: true, message: 'Спасибо! Сообщение отправлено.' })
+}
+
 // ---------- прокси на Vite (статика) ----------
 function proxyToVite(req, res) {
   const options = {
@@ -164,6 +526,22 @@ const server = http.createServer(async (req, res) => {
     const u = getUserFromToken(req)
     if (!u) { res.writeHead(401); res.end(JSON.stringify({ error: 'unauthorized' })); return }
     res.writeHead(200); res.end(JSON.stringify({ user: u }))
+    return
+  }
+
+  // ---------- /api/feedback (публичная форма обратной связи, без авторизации) ----------
+  if (pathname === '/api/feedback') {
+    if (req.method !== 'POST') {
+      sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED', error: 'Метод не поддерживается' }, { Allow: 'POST, OPTIONS' })
+      return
+    }
+    try {
+      await handleFeedback(req, res)
+    } catch (e) {
+      console.error('[feedback] unexpected error:', redactFeedbackSecrets(e && e.message))
+      if (!res.headersSent) sendJson(res, 500, { ok: false, code: 'INTERNAL_ERROR', error: 'Внутренняя ошибка сервера' })
+      else res.end()
+    }
     return
   }
 
