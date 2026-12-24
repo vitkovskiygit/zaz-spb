@@ -5,3 +5,4 @@ zaz-spb/
 .DS_Storedata/sessions.json
 data/trips.json
 .env.trips-password
+public/uploads/
