@@ -2,7 +2,7 @@ node_modules/
 dist/
 zaz-spb/
 *.log
-.DS_Storedata/sessions.json
-data/trips.json
+.DS_Store
+data/
 .env.trips-password
 public/uploads/
