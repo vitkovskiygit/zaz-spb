@@ -1,97 +1,12 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ЗАЗ-СПБ — клуб любителей</title>
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <header class="site-header">
-    <div class="logo">
-      <a href="index.html"><img src="img/ZAZ-flag.jpg" alt="Логотип ЗАЗ-СПБ" width="120" height="80"></a>
-      <h1>ЗАЗ-СПБ</h1>
-    </div>
-    <nav class="main-nav">
-      <ul>
-        <li><a href="index.html">Главная</a></li>
-        <li><a href="pages/model.html">Знания о модели</a></li>
-        <li><a href="pages/trips.html">Поездки</a></li>
-        <li><a href="pages/forum.html">Форум</a></li>
-      </ul>
-    </nav>
-  </header>
-
-  <main class="landing">
-    <!-- 1. Представление клуба -->
-    <section class="block block-club">
-      <h2>Кто мы</h2>
-      <p>Клуб «ЗАЗ-СПБ» — объединение владельцев и ценителей автомобилей ЗАЗ в Санкт-Петербурге. Мы из гаражей, с трасс, с выставок и с берегов Ладоги. Откуда — из дворов Купчино, с Гражданки, с Петроградки. Зачем — чтобы машина, которую принято списывать, ехала, выглядела и собирала вокруг себя людей.</p>
-    </section>
-
-    <!-- 2. Послание к человечеству -->
-    <section class="block block-message">
-      <h2>Послание к человечеству</h2>
-      <p>Автомобиль — не роскошь и не средство передвижения. Это способ договориться с дорогой. ЗАЗ — самый честный из таких способов: он не обещает больше, чем может, и потому не врёт. Если вы дочитали до этого места — вы уже часть клуба. Осталось только приехать.</p>
-    </section>
-
-    <!-- 3. Форма обратной связи -->
-    <section class="block block-contact">
-      <h2>Связаться с клубом</h2>
-      <form class="contact-form" action="https://formspree.io/f/xqaqwlee" method="POST">
-        <label>
-          <span>Имя</span>
-          <input type="text" name="name" required placeholder="Как к вам обращаться">
-        </label>
-        <label>
-          <span>Почта</span>
-          <input type="email" name="email" required placeholder="you@example.com">
-        </label>
-        <label>
-          <span>Сообщение</span>
-          <textarea name="message" rows="4" required placeholder="Что хотите сказать — вопрос, предложение, поездка"></textarea>
-        </label>
-        <button type="submit">Отправить</button>
-      </form>
-    </section>
-
-    <!-- 4. Знания о модели -->
-    <section class="block block-model">
-      <h2>Знания о модели</h2>
-      <p>Двигатель, подвеска, типичные болезни, гаражные решения, таблицы совместимости — всё вынесено на отдельную страницу.</p>
-      <a class="btn" href="pages/model.html">Открыть знания о модели →</a>
-    </section>
-
-    <!-- 5. Поездки -->
-    <section class="block block-trips">
-      <h2>Поездки</h2>
-      <div class="trips-grid">
-        <article class="trip-card">
-          <img src="img/ZAZ-flag.jpg" alt="ЗАЗ на трассе" loading="lazy">
-          <h3>Предстоящая: Открытие сезона — 15 марта</h3>
-          <p>Старт от Парка Победы, колонна по Киевскому шоссе, обед в Гатчине.</p>
-          <a class="btn" href="pages/trips.html">Подробнее</a>
-        </article>
-        <article class="trip-card">
-          <img src="img/ZAZ-flag.jpg" alt="ЗАЗ у Ладоги" loading="lazy">
-          <h3>Прошедшая: Ладога-2026 — 10 января</h3>
-          <p>Зимний пробег по берегу, 14 машин, одна «девятка» на тросу.</p>
-          <a class="btn" href="pages/trips.html">Альбом</a>
-        </article>
-      </div>
-      <a class="btn" href="pages/trips.html">Все поездки →</a>
-    </section>
-
-    <!-- 6. Форум -->
-    <section class="block block-forum">
-      <h2>Форум клуба</h2>
-      <p>Разборы, запчасти, совместные выезды — обсуждения живут на форуме.</p>
-      <a class="btn" href="pages/forum.html">Перейти на форум →</a>
-    </section>
-  </main>
-
-  <footer class="site-footer">
-    <p>© 2026 ЗАЗ-СПБ · <a href="https://github.com/vitkovskiygit/zaz-spb">репозиторий</a></p>
-  </footer>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ЗАЗ-СПБ — клуб любителей</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
