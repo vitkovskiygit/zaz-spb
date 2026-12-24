@@ -3,6 +3,8 @@ import { BrowserRouter, Routes, Route, Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import './index.css'
 import './anim.css'
+import LoginPage from './LoginPage'
+import TripsPage from './TripsPage'
 
 const navItems = [
   { to: '/', label: 'Главная' },
@@ -71,6 +73,7 @@ export default function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/model" element={<ModelPage />} />
             <Route path="/trips" element={<TripsPage />} />
+            <Route path="/login" element={<LoginPage />} />
             <Route path="/forum" element={<ForumPage />} />
           </Routes>
         </main>

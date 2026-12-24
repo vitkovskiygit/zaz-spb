@@ -2,4 +2,6 @@ node_modules/
 dist/
 zaz-spb/
 *.log
-.DS_Store
+.DS_Storedata/sessions.json
+data/trips.json
+.env.trips-password
