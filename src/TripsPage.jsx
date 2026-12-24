@@ -9,10 +9,10 @@ const STATUS_LABEL = {
   'поездка в процессе': 'Поездка в процессе',
   'поездка завершена': 'Поездка завершена',
 }
-const STATUS_COLOR = {
-  'собираемся в поездку': 'text-[#f4d35e]',
-  'поездка в процессе': 'text-[#e94560]',
-  'поездка завершена': 'text-[#a0a0b8]',
+const STATUS_CLASS = {
+  'собираемся в поездку': 'trip-card__status--planned',
+  'поездка в процессе': 'trip-card__status--active',
+  'поездка завершена': 'trip-card__status--done',
 }
 
 export default function TripsPage() {
@@ -123,109 +123,124 @@ export default function TripsPage() {
   const canManage = (t) => user && (user.role === 'admin' || t.owner_id === user.id)
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">Поездки</h1>
-        {user && (
-          <button onClick={() => setShowForm(true)} className="btn inline-block bg-[#e94560] text-white px-4 py-2 rounded-md font-semibold no-underline hover:opacity-90 transition-opacity">
-            + Добавить поездку
-          </button>
-        )}
-      </div>
+    <div className="page">
+      <section className="page-head">
+        <div className="wrap">
+          <p className="kick">Календарь клуба</p>
+          <div className="page-head__row">
+            <h1>Поездки</h1>
+            {user && (
+              <button onClick={() => setShowForm(true)} className="btn">
+                + Добавить поездку
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
 
       {showForm && (
-        <form onSubmit={onSubmit} className="block bg-[#16213e] rounded-xl p-6 border border-[rgba(233,69,96,0.15)] flex flex-col gap-3">
-          <h2 className="text-[#e94560] text-xl mb-2">{editId ? 'Редактировать поездку' : 'Новая поездка'}</h2>
-          <label className="flex flex-col gap-1 text-[#a0a0b8] text-sm">
-            <span>Название *</span>
-            <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} className="bg-[#1a1a2e] border border-[rgba(233,69,96,0.25)] text-[#e0e0e0] px-3 py-2 rounded-md" required />
-          </label>
-          <label className="flex flex-col gap-1 text-[#a0a0b8] text-sm">
-            <span>Город *</span>
-            <input value={form.city} onChange={e => setForm(f => ({ ...f, city: e.target.value }))} className="bg-[#1a1a2e] border border-[rgba(233,69,96,0.25)] text-[#e0e0e0] px-3 py-2 rounded-md" required />
-          </label>
-          <label className="flex flex-col gap-1 text-[#a0a0b8] text-sm">
-            <span>Страна (опционально)</span>
-            <input value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value }))} className="bg-[#1a1a2e] border border-[rgba(233,69,96,0.25)] text-[#e0e0e0] px-3 py-2 rounded-md" placeholder="Россия — если пусто, строка «город, страна» не показывается" />
-          </label>
-          <fieldset className="flex flex-col gap-1 text-[#a0a0b8] text-sm">
-            <span>Дата *</span>
-            <div className="flex gap-3 items-center">
-              <label className="flex items-center gap-1">
-                <input type="radio" name="date_type" value="single" checked={form.date_type === 'single'} onChange={() => setForm(f => ({ ...f, date_type: 'single' }))} />
-                Одна дата
+        <section className="section">
+          <div className="wrap">
+            <form onSubmit={onSubmit} className="contact-form trip-form">
+              <h2>{editId ? 'Редактировать поездку' : 'Новая поездка'}</h2>
+              <label>
+                <span>Название *</span>
+                <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required />
               </label>
-              <label className="flex items-center gap-1">
-                <input type="radio" name="date_type" value="range" checked={form.date_type === 'range'} onChange={() => setForm(f => ({ ...f, date_type: 'range' }))} />
-                Диапазон (от — до)
+              <label>
+                <span>Город *</span>
+                <input value={form.city} onChange={e => setForm(f => ({ ...f, city: e.target.value }))} required />
               </label>
-            </div>
-            {form.date_type === 'single' ? (
-              <input type="date" value={form.date_single} onChange={e => setForm(f => ({ ...f, date_single: e.target.value }))} className="bg-[#1a1a2e] border border-[rgba(233,69,96,0.25)] text-[#e0e0e0] px-3 py-2 rounded-md" />
-            ) : (
-              <div className="flex gap-3">
-                <input type="date" value={form.date_from} onChange={e => setForm(f => ({ ...f, date_from: e.target.value }))} className="bg-[#1a1a2e] border border-[rgba(233,69,96,0.25)] text-[#e0e0e0] px-3 py-2 rounded-md" placeholder="От" />
-                <input type="date" value={form.date_to} onChange={e => setForm(f => ({ ...f, date_to: e.target.value }))} className="bg-[#1a1a2e] border border-[rgba(233,69,96,0.25)] text-[#e0e0e0] px-3 py-2 rounded-md" placeholder="До" />
-              </div>
-            )}
-          </fieldset>
+              <label>
+                <span>Страна (опционально)</span>
+                <input value={form.country} onChange={e => setForm(f => ({ ...f, country: e.target.value }))} placeholder="Россия — если пусто, строка «город, страна» не показывается" />
+              </label>
+              <fieldset className="form-fieldset">
+                <span>Дата *</span>
+                <div className="radio-row">
+                  <label className="radio-label">
+                    <input type="radio" name="date_type" value="single" checked={form.date_type === 'single'} onChange={() => setForm(f => ({ ...f, date_type: 'single' }))} />
+                    Одна дата
+                  </label>
+                  <label className="radio-label">
+                    <input type="radio" name="date_type" value="range" checked={form.date_type === 'range'} onChange={() => setForm(f => ({ ...f, date_type: 'range' }))} />
+                    Диапазон (от — до)
+                  </label>
+                </div>
+                {form.date_type === 'single' ? (
+                  <input type="date" value={form.date_single} onChange={e => setForm(f => ({ ...f, date_single: e.target.value }))} />
+                ) : (
+                  <div className="date-range">
+                    <input type="date" value={form.date_from} onChange={e => setForm(f => ({ ...f, date_from: e.target.value }))} placeholder="От" />
+                    <input type="date" value={form.date_to} onChange={e => setForm(f => ({ ...f, date_to: e.target.value }))} placeholder="До" />
+                  </div>
+                )}
+              </fieldset>
 
-          <label className="flex flex-col gap-1 text-[#a0a0b8] text-sm">
-            <span>Альбом (фото/видео) — опционально</span>
-            <input type="file" multiple accept="image/*,video/*" ref={fileInput} onChange={onFiles} className="text-[#e0e0e0] text-sm" />
-          </label>
-          {form.album.length > 0 && (
-            <div className="flex gap-2 flex-wrap">
-              {form.album.map((img, i) => (
-                <label key={i} className={`cursor-pointer border-2 rounded-md overflow-hidden w-16 h-16 ${form.preview_url === img.url ? 'border-[#e94560]' : 'border-[rgba(233,69,96,0.25)]'}`}>
-                  <input type="radio" name="preview" value={img.url} checked={form.preview_url === img.url} onChange={() => setPreview(img.url)} className="hidden" />
-                  <img src={img.url} alt="" className="w-full h-full object-cover" />
-                </label>
+              <label>
+                <span>Альбом (фото/видео) — опционально</span>
+                <input type="file" multiple accept="image/*,video/*" ref={fileInput} onChange={onFiles} className="file-input" />
+              </label>
+              {form.album.length > 0 && (
+                <div className="album-strip">
+                  {form.album.map((img, i) => (
+                    <label key={i} className={`album-thumb ${form.preview_url === img.url ? 'is-active' : ''}`}>
+                      <input type="radio" name="preview" value={img.url} checked={form.preview_url === img.url} onChange={() => setPreview(img.url)} className="visually-hidden" />
+                      <img src={img.url} alt="" />
+                    </label>
+                  ))}
+                </div>
+              )}
+              {form.album.length === 0 && (
+                <p className="form-hint">Нет изображений — превью будет логотип клуба (без растягивания).</p>
+              )}
+
+              <div className="form-actions">
+                <button type="submit" className="btn">
+                  {editId ? 'Сохранить' : 'Добавить'}
+                </button>
+                <button type="button" onClick={resetForm} className="btn-link">
+                  Отмена
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+      )}
+
+      <section className="section">
+        <div className="wrap">
+          {loading ? (
+            <p className="body">Загрузка...</p>
+          ) : (
+            <div className="trips-grid trips-grid--dynamic">
+              {trips.map(t => (
+                <article key={t.id} className="trip-card">
+                  <img src={t.preview_url || LOGO} alt={t.title} className="trip-card__media" />
+                  <h3>{t.title}</h3>
+                  {loc(t) && <p className="trip-card__meta">{loc(t)}</p>}
+                  <p className={`trip-card__status ${STATUS_CLASS[t.status] || 'trip-card__status--done'}`}>{STATUS_LABEL[t.status] || t.status}</p>
+                  {canManage(t) && (
+                    <div className="trip-card__actions">
+                      <button onClick={() => startEdit(t)} className="btn-link">Редактировать</button>
+                      <button onClick={() => setDeleteId(t.id)} className="btn-link">Удалить</button>
+                    </div>
+                  )}
+                </article>
               ))}
             </div>
           )}
-          {form.album.length === 0 && (
-            <p className="text-[#a0a0b8] text-xs">Нет изображений — превью будет логотип клуба (без растягивания).</p>
-          )}
-
-          <div className="flex gap-3 mt-2">
-            <button type="submit" className="bg-[#e94560] text-white px-4 py-2 rounded-md font-semibold cursor-pointer hover:opacity-90 transition-opacity">
-              {editId ? 'Сохранить' : 'Добавить'}
-            </button>
-            <button type="button" onClick={resetForm} className="text-[#a0a0b8] hover:text-[#e0e0e0] transition-colors">Отмена</button>
-          </div>
-        </form>
-      )}
-
-      {loading ? (
-        <p className="text-[#a0a0b8]">Загрузка...</p>
-      ) : (
-        <div className="trips-grid grid grid-cols-1 sm:grid-cols-2 gap-5">
-          {trips.map(t => (
-            <article key={t.id} className="trip-card bg-[#16213e] rounded-xl p-4 border border-[rgba(233,69,96,0.15)] flex flex-col gap-2">
-              <img src={t.preview_url || LOGO} alt={t.title} className="w-full h-40 object-contain rounded-lg bg-[#000]" />
-              <h3 className="text-base font-semibold">{t.title}</h3>
-              {loc(t) && <p className="text-[#a0a0b8] text-sm">{loc(t)}</p>}
-              <p className={`text-sm font-medium ${STATUS_COLOR[t.status] || 'text-[#a0a0b8]'}`}>{STATUS_LABEL[t.status] || t.status}</p>
-              {canManage(t) && (
-                <div className="flex gap-2 mt-2">
-                  <button onClick={() => startEdit(t)} className="text-sm text-[#e94560] hover:underline">Редактировать</button>
-                  <button onClick={() => setDeleteId(t.id)} className="text-sm text-[#a0a0b8] hover:underline">Удалить</button>
-                </div>
-              )}
-            </article>
-          ))}
         </div>
-      )}
+      </section>
 
       {deleteId && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={() => setDeleteId(null)}>
-          <div className="bg-[#16213e] rounded-xl p-6 border border-[rgba(233,69,96,0.15)] max-w-[360px] flex flex-col gap-3" onClick={e => e.stopPropagation()}>
-            <h2 className="text-[#e94560] text-lg font-semibold">Удалить поездку?</h2>
-            <p className="text-[#a0a0b8] text-sm">Карточка исчезнет со страницы. Изображения и текст на сервере останутся.</p>
-            <div className="flex gap-3 justify-end">
-              <button onClick={() => setDeleteId(null)} className="text-[#a0a0b8] hover:text-[#e0e0e0] transition-colors">Отмена</button>
-              <button onClick={() => onDelete(deleteId)} className="bg-[#e94560] text-white px-4 py-2 rounded-md font-semibold cursor-pointer hover:opacity-90 transition-opacity">Удалить</button>
+        <div className="modal-backdrop" onClick={() => setDeleteId(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <h2>Удалить поездку?</h2>
+            <p>Карточка исчезнет со страницы. Изображения и текст на сервере останутся.</p>
+            <div className="form-actions form-actions--end">
+              <button onClick={() => setDeleteId(null)} className="btn-link">Отмена</button>
+              <button onClick={() => onDelete(deleteId)} className="btn">Удалить</button>
             </div>
           </div>
         </div>
